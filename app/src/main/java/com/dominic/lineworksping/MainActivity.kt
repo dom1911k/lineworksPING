@@ -103,6 +103,15 @@ class MainActivity : AppCompatActivity() {
         setupAlertSpinners()
 
         binding.btnAddTile.setOnClickListener { addQuickTile() }
+        binding.btnSleep8h.setOnClickListener {
+            Snooze.pause(this, Snooze.MINUTES_SLEEP)
+            updateSnoozeStatus()
+            Toast.makeText(
+                this,
+                getString(R.string.snoozed_toast, Snooze.endTime(this, settings.snoozeUntil)),
+                Toast.LENGTH_LONG
+            ).show()
+        }
         binding.btnResumeNow.setOnClickListener {
             Snooze.clear(this)
             updateSnoozeStatus()

@@ -126,6 +126,11 @@ object Notifier {
                 context.getString(R.string.snooze_long),
                 snoozeIntent(context, Snooze.MINUTES_LONG, notificationId)
             )
+            .addAction(
+                R.drawable.ic_stat_ping,
+                context.getString(R.string.snooze_sleep),
+                snoozeIntent(context, Snooze.MINUTES_SLEEP, notificationId)
+            )
 
         // Full-screen takeover: launches AlertActivity, and pops over the lock screen.
         if (settings.fullScreenAlert) {

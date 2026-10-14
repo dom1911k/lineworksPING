@@ -39,6 +39,7 @@ class AlertActivity : AppCompatActivity() {
         binding.btnDismiss.setOnClickListener { finish() }
         binding.btnSnoozeShort.setOnClickListener { snooze(Snooze.MINUTES_SHORT) }
         binding.btnSnoozeLong.setOnClickListener { snooze(Snooze.MINUTES_LONG) }
+        binding.btnSnoozeSleep.setOnClickListener { snooze(Snooze.MINUTES_SLEEP) }
 
         startColorCycle()
         if (settings.alertPulse) pulse(binding.alertTitle)
