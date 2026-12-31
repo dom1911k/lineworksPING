@@ -48,7 +48,10 @@ class AlertActivity : AppCompatActivity() {
 
         bindContent(intent)
         applyTextSize()
-        binding.btnDismiss.setOnClickListener { finish() }
+        binding.btnDismiss.setOnClickListener {
+            Repeat.stop(this)
+            finish()
+        }
         binding.btnOpenChat.setOnClickListener { unlockThenOpenChat() }
         binding.btnSnoozeShort.setOnClickListener { snooze(Snooze.MINUTES_SHORT) }
         binding.btnSnoozeLong.setOnClickListener { snooze(Snooze.MINUTES_LONG) }

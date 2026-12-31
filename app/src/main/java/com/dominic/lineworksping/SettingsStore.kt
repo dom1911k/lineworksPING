@@ -31,9 +31,22 @@ class SettingsStore(context: Context) {
 
     /** Parsed, trimmed, non-empty keywords used for @mention matching. */
     val keywords: List<String>
-        get() = keywordsRaw.split(',', '\n')
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
+        get() = splitList(keywordsRaw)
+
+    /** Names of people who always ping, also in groups, as typed by the user. */
+    var vipsRaw: String
+        get() = prefs.getString(KEY_VIPS, "") ?: ""
+        set(v) = prefs.edit().putString(KEY_VIPS, v).apply()
+
+    val vips: List<String>
+        get() = splitList(vipsRaw)
+
+    private fun splitList(raw: String) = raw.split(',', '\n').map { it.trim() }.filter { it.isNotEmpty() }
+
+    /** Ring again after 2 and 5 minutes while a ping is still unread. */
+    var repeatUntilSeen: Boolean
+        get() = prefs.getBoolean(KEY_REPEAT, true)
+        set(v) = prefs.edit().putBoolean(KEY_REPEAT, v).apply()
 
     /** Whether an @mention of one of your keywords counts as important. */
     var mentionEnabled: Boolean
@@ -185,6 +198,8 @@ class SettingsStore(context: Context) {
         private const val KEY_ENABLED = "enabled"
         private const val KEY_PACKAGES = "packages"
         private const val KEY_KEYWORDS = "keywords"
+        private const val KEY_VIPS = "vips"
+        private const val KEY_REPEAT = "repeat_until_seen"
         private const val KEY_MENTION = "mention_enabled"
         private const val KEY_REQUIRE_AT = "require_at"
         private const val KEY_DM = "dm_important"

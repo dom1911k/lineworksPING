@@ -41,6 +41,13 @@ class NotificationClassifierTest {
     }
 
     @Test
+    fun mailPings() {
+        assertEquals(MailPing("Kim Lee", "Re: contract", loud = true), parseMailPing("[Ping!] 14:32 Kim Lee: Re: contract\nOpen"))
+        assertEquals(MailPing("Kim", "", loud = false), parseMailPing("[Ping?] 09:05 Kim: "))
+        assertEquals(null, parseMailPing("Re: Ping! 14:32 Kim: hi"))
+    }
+
+    @Test
     fun senderSplitsAtTheFirstColon() {
         assertEquals("Kai" to "at 10:30", splitSender("Kai : at 10:30"))
         assertEquals("" to "no sender here", splitSender("no sender here"))

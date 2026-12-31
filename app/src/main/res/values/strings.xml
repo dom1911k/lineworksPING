@@ -21,6 +21,8 @@
     <string name="snooze_status">⏸ Paused until %1$s (resumes automatically)</string>
     <string name="resume_now">Resume now</string>
     <string name="missed_channel">Missed while paused</string>
+    <string name="maybe_channel">Mails that may need an answer (silent)</string>
+    <string name="mail_title">Mail from %1$s</string>
     <string name="open_chat">Open chat</string>
     <string name="text_hidden">New message — unlock to read it</string>
     <string name="rule_hide_locked">Hide message text while the phone is locked</string>
@@ -39,6 +41,8 @@
     <string name="rule_read_aloud">Also read the message aloud (text-to-speech)</string>
     <string name="tts_dm">Direct message from %1$s</string>
     <string name="tts_mention">Mention from %1$s</string>
+    <string name="tts_vip">Message from %1$s</string>
+    <string name="tts_mail">Mail from %1$s</string>
 
     <string name="health_ok">Listener: connected ✓ — last notification from a watched app: %1$s</string>
     <string name="health_bad">Listener: NOT connected — grant notification access and exclude the app from battery optimisation. Last notification from a watched app: %1$s</string>
@@ -76,6 +80,9 @@
     <string name="rule_log_all">Troubleshoot: log every app’s notifications in Recent activity</string>
     <string name="hint_keywords">Your name(s) / keywords</string>
     <string name="help_keywords">Separate multiple keywords with commas or new lines.</string>
+    <string name="hint_vips">People who always ping</string>
+    <string name="help_vips">Names as LINE WORKS shows them, separated by commas. They also ping from group chats.</string>
+    <string name="repeat_until_seen">Ring again after 2 and 5 minutes until I react</string>
 
     <string name="section_sound">Alert &amp; sound</string>
     <string name="choose_sound">Choose sound</string>
@@ -148,6 +155,9 @@
     <string name="decision_group_summary">group summary (skipped)</string>
     <string name="decision_ping_dm">PING · direct message</string>
     <string name="decision_ping_mention">PING · @mention</string>
+    <string name="decision_ping_vip">PING · VIP</string>
+    <string name="decision_ping_mail">PING · mail</string>
+    <string name="decision_mail_maybe">Quiet · mail may need an answer</string>
     <string name="decision_normal">normal — no ping</string>
     <string name="decision_charging">important, but suppressed (charging)</string>
     <string name="decision_wifi">important, but suppressed (office Wi-Fi)</string>

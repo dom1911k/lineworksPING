@@ -94,6 +94,7 @@ class MainActivity : AppCompatActivity() {
             updateSnoozeStatus()
         }
         binding.switchSilenceCharging.setOnCheckedChangeListener { _, v -> settings.silenceWhileCharging = v }
+        binding.switchRepeat.setOnCheckedChangeListener { _, v -> settings.repeatUntilSeen = v }
         binding.switchReadAloud.setOnCheckedChangeListener { _, v -> settings.readAloud = v }
         binding.switchOfficeWifi.setOnCheckedChangeListener { _, v ->
             // Also fires when onResume loads the setting; only ask when the user flips it.
@@ -148,6 +149,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         binding.switchEnabled.isChecked = settings.enabled
         binding.switchSilenceCharging.isChecked = settings.silenceWhileCharging
+        binding.switchRepeat.isChecked = settings.repeatUntilSeen
         binding.switchReadAloud.isChecked = settings.readAloud
         binding.switchOfficeWifi.isChecked = settings.silenceOnOfficeWifi
         binding.editOfficeSsids.setText(settings.officeSsidsRaw)
@@ -164,6 +166,7 @@ class MainActivity : AppCompatActivity() {
         binding.spinnerSpeed.setSelection(settings.alertSpeed)
         binding.spinnerTextSize.setSelection(settings.alertTextSize)
         binding.editKeywords.setText(settings.keywordsRaw)
+        binding.editVips.setText(settings.vipsRaw)
         Notifier.ensureChannel(this, settings)
         updateSoundLabel()
         updateAppsLabel()
@@ -178,6 +181,7 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         settings.keywordsRaw = binding.editKeywords.text?.toString().orEmpty()
+        settings.vipsRaw = binding.editVips.text?.toString().orEmpty()
         settings.officeSsidsRaw = binding.editOfficeSsids.text?.toString().orEmpty()
     }
 

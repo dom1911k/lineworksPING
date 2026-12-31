@@ -22,6 +22,14 @@ For each notification from a watched app:
   whole word in the message itself, not in the sender or chat name. Optionally
   require the `@` prefix.
 
+- **VIP** — the sender is on your "People who always ping" list, also in groups.
+- **Mail** — a Gmail notification doesn't show who a mail is addressed to, so
+  `mail/ping-mail.gs` runs in the work mailbox (script.google.com), applies the rules
+  in its `decide()` function and sends a short `[Ping!]` mail that the app reacts to.
+  All other Gmail notifications are ignored.
+
+A ping that isn't opened, dismissed or read rings again after 2 and 5 minutes.
+
 Group-summary notifications and the app's own notifications are ignored.
 
 ## Why a pop-up (and how DND works)

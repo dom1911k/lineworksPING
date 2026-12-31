@@ -95,6 +95,9 @@
         <receiver
             android:name=".SnoozeReceiver"
             android:exported="false" />
+        <receiver
+            android:name=".RepeatReceiver"
+            android:exported="false" />
 
         <!-- Serves the downloaded APK to the system installer. -->        <provider
             android:name="androidx.core.content.FileProvider"

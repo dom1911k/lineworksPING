@@ -4,7 +4,9 @@ import android.app.Notification
 import android.service.notification.StatusBarNotification
 
 /** Why a notification was considered important (or not). */
-enum class PingReason { NONE, DIRECT_MESSAGE, MENTION }
+enum class PingReason { NONE, DIRECT_MESSAGE, MENTION, VIP, MAIL, MAIL_MAYBE }
+
+const val GMAIL_PACKAGE = "com.google.android.gm"
 
 /** Decides whether an incoming notification is important enough to ping. */
 class NotificationClassifier(private val settings: SettingsStore) {
@@ -14,6 +16,12 @@ class NotificationClassifier(private val settings: SettingsStore) {
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: bigText
+        // A mail notification doesn't say who it is addressed to; mail/ping-mail.gs has checked that.
+        if (sbn.packageName == GMAIL_PACKAGE) {
+            val mail = parseMailPing("$text\n$bigText") ?: return PingReason.NONE
+            return if (mail.loud) PingReason.MAIL else PingReason.MAIL_MAYBE
+        }
+
         // Only MessagingStyle apps set this flag; LINE WORKS doesn't, so it stays null there.
         val isGroup = if (extras.containsKey(Notification.EXTRA_IS_GROUP_CONVERSATION)) {
             extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION)
@@ -25,6 +33,8 @@ class NotificationClassifier(private val settings: SettingsStore) {
             return PingReason.DIRECT_MESSAGE
         }
 
+        if (mentions(splitSender(text).first, settings.vips, requireAt = false)) return PingReason.VIP
+
         // MessagingStyle text has no "<sender> :" prefix to strip.
         val message = if (isGroup != null) text else splitSender(text).second + "\n" + splitSender(bigText).second
         if (settings.mentionEnabled && mentions(message, settings.keywords, settings.requireAtSymbol)) {
@@ -33,6 +43,13 @@ class NotificationClassifier(private val settings: SettingsStore) {
         return PingReason.NONE
     }
 }
+
+internal data class MailPing(val sender: String, val subject: String, val loud: Boolean)
+
+/** Reads the subject written by mail/ping-mail.gs: "[Ping!] 14:32 Kim Lee: Re: contract". */
+internal fun parseMailPing(text: String): MailPing? =
+    Regex("\\[Ping([!?])] \\d\\d:\\d\\d (.+?): (.*)").find(text)?.destructured
+        ?.let { (level, sender, subject) -> MailPing(sender, subject, loud = level == "!") }
 
 /** Splits LINE WORKS' "<sender> : <message>"; the sender is "" when there is no such prefix. */
 internal fun splitSender(text: String): Pair<String, String> {

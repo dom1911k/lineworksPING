@@ -41,6 +41,9 @@ jobs:
           echo "code=${{ github.run_number }}" >> "$GITHUB_OUTPUT"
           echo "name=1.0.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
+      - name: Test mail rules
+        run: node mail/ping-mail.test.js
+
       - name: Test and build debug APK
         run: >
           ./gradlew testDebugUnitTest assembleDebug --no-daemon --stacktrace

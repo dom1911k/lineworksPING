@@ -25,6 +25,7 @@ object Notifier {
     private const val CHANNEL_PREFIX = "ping_v2_"
     private const val MISSED_CHANNEL = "missed_while_paused"
     private const val MISSED_ID = 1
+    private const val MAYBE_CHANNEL = "maybe"
     // Starts from the clock, so a restarted app never reuses the id of a ping still showing.
     private val idGenerator = AtomicInteger((System.currentTimeMillis() / 1000).toInt())
     private val vibration = longArrayOf(0, 250, 150, 250)
@@ -173,6 +174,22 @@ object Notifier {
                 )
             )
         post(context, null, MISSED_ID, builder)
+    }
+
+    /** Silent notification for a mail that may or may not need an answer. */
+    fun notifyMaybe(context: Context, title: String, text: String, openChat: PendingIntent, tag: String) {
+        context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(
+                MAYBE_CHANNEL, context.getString(R.string.maybe_channel), NotificationManager.IMPORTANCE_LOW
+            )
+        )
+        val builder = NotificationCompat.Builder(context, MAYBE_CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_ping)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setAutoCancel(true)
+            .setContentIntent(openChat)
+        post(context, tag, nextId(), builder)
     }
 
     private fun post(context: Context, tag: String?, id: Int, builder: NotificationCompat.Builder): Boolean {

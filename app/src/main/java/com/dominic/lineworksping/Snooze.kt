@@ -44,12 +44,16 @@ object Snooze {
         Notifier.notifyMissed(context, senders)
     }
 
-    private fun scheduleSummary(context: Context, at: Long) {
-        val alarms = context.getSystemService(AlarmManager::class.java)
-        val intent = PendingIntent.getBroadcast(
+    private fun scheduleSummary(context: Context, at: Long) = setAlarm(
+        context, at,
+        PendingIntent.getBroadcast(
             context, 0, Intent(context, SnoozeReceiver::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+    )
+
+    fun setAlarm(context: Context, at: Long, intent: PendingIntent) {
+        val alarms = context.getSystemService(AlarmManager::class.java)
         // Allowed without a permission when the app is exempt from battery optimisation.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()) {
             alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent)

@@ -195,6 +195,23 @@
                     android:layout_marginTop="4dp"
                     android:text="@string/rule_require_at" />
 
+                <com.google.android.material.textfield.TextInputLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:hint="@string/hint_vips"
+                    app:helperText="@string/help_vips"
+                    app:helperTextEnabled="true">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/editVips"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textMultiLine|textNoSuggestions"
+                        android:minLines="1" />
+
+                </com.google.android.material.textfield.TextInputLayout>
+
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/switchLogAll"
                     android:layout_width="match_parent"
@@ -242,6 +259,13 @@
                         android:text="@string/test_ping" />
 
                 </LinearLayout>
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchRepeat"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/repeat_until_seen" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/switchReadAloud"
