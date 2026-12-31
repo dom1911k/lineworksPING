@@ -74,8 +74,8 @@ The app can update itself from **GitHub Releases**:
 > **This requires the repository to be PUBLIC.** An Android app can't download
 > release assets from a private repo without embedding credentials. Flip it in
 > **GitHub → repo → Settings → General → Danger Zone → Change visibility →
-> Public**. APKs are signed with the private key in the `SIGNING_KEY_BASE64` and
-> `SIGNING_KEY_PASSWORD` repository secrets. While those aren't set, the public
+> Public**. APKs are signed with the private key in the `SIGNING_KEY` repository
+> secret (see `.github/sign-apk.sh`). While that isn't set, the public
 > `app/debug.keystore` is used, so only install updates from this repository. The
 > updater points at
 > `dom1911k/lineworksPING`'s latest release and compares its `versionCode`

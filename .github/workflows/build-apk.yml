@@ -41,32 +41,19 @@ jobs:
           echo "code=${{ github.run_number }}" >> "$GITHUB_OUTPUT"
           echo "name=1.0.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
-      # Without the secrets, build.gradle falls back to the committed key.
-      - name: Load signing key
-        env:
-          SIGNING_KEY_BASE64: ${{ secrets.SIGNING_KEY_BASE64 }}
-        run: |
-          if [ -n "$SIGNING_KEY_BASE64" ]; then
-            echo "$SIGNING_KEY_BASE64" | base64 -di > "$RUNNER_TEMP/signing.p12"
-            echo "SIGNING_KEY_FILE=$RUNNER_TEMP/signing.p12" >> "$GITHUB_ENV"
-            echo "Using the PRIVATE key from the repository secrets."
-          else
-            echo "Using the old PUBLIC key from the repository."
-          fi
-
       - name: Test and build debug APK
-        env:
-          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: >
           ./gradlew testDebugUnitTest assembleDebug --no-daemon --stacktrace
           -PappVersionCode=${{ steps.ver.outputs.code }}
           -PappVersionName=${{ steps.ver.outputs.name }}
 
       # The updater parses the versionCode from the digits right before ".apk".
-      - name: Stage APK
+      - name: Sign APK
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk \
+          bash .github/sign-apk.sh app/build/outputs/apk/debug/app-debug.apk \
              "dist/lineworks-ping-${{ steps.ver.outputs.name }}-${{ steps.ver.outputs.code }}.apk"
 
       - name: Upload APK artifact
