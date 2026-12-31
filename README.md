@@ -23,12 +23,14 @@ For each notification from a watched app:
   require the `@` prefix.
 
 - **VIP** — the sender is on your "People who always ping" list, also in groups.
-- **Mail** — a Gmail notification doesn't show who a mail is addressed to, so
-  `mail/ping-mail.gs` runs in the work mailbox (script.google.com), applies the rules
-  in its `decide()` function and sends a short `[Ping!]` mail that the app reacts to.
-  All other Gmail notifications are ignored.
+- **@All** and LINE WORKS' own "You've been mentioned" notice.
+- **Unclear** — a `[Message]` notification without `<sender> :`. It could be a DM, so it pings.
 
 A ping that isn't opened, dismissed or read rings again after 2 and 5 minutes.
+Every 15 minutes the app checks that Android still delivers notifications to it and warns if not.
+
+LINE WORKS can switch off phone notifications while you're active on the PC. This app can't see
+messages that never reach the phone, so turn that off in LINE WORKS' PC notification settings.
 
 Group-summary notifications and the app's own notifications are ignored.
 

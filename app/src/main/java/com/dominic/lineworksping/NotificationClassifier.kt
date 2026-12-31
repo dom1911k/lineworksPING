@@ -4,9 +4,9 @@ import android.app.Notification
 import android.service.notification.StatusBarNotification
 
 /** Why a notification was considered important (or not). */
-enum class PingReason { NONE, DIRECT_MESSAGE, MENTION, VIP, MAIL, MAIL_MAYBE }
+enum class PingReason { NONE, DIRECT_MESSAGE, MENTION, VIP, UNCLEAR }
 
-const val GMAIL_PACKAGE = "com.google.android.gm"
+const val LINE_WORKS_PACKAGE = "com.gworks.oneapp.works"
 
 /** Decides whether an incoming notification is important enough to ping. */
 class NotificationClassifier(private val settings: SettingsStore) {
@@ -16,12 +16,6 @@ class NotificationClassifier(private val settings: SettingsStore) {
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: bigText
-        // A mail notification doesn't say who it is addressed to; mail/ping-mail.gs has checked that.
-        if (sbn.packageName == GMAIL_PACKAGE) {
-            val mail = parseMailPing("$text\n$bigText") ?: return PingReason.NONE
-            return if (mail.loud) PingReason.MAIL else PingReason.MAIL_MAYBE
-        }
-
         // Only MessagingStyle apps set this flag; LINE WORKS doesn't, so it stays null there.
         val isGroup = if (extras.containsKey(Notification.EXTRA_IS_GROUP_CONVERSATION)) {
             extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION)
@@ -37,19 +31,15 @@ class NotificationClassifier(private val settings: SettingsStore) {
 
         // MessagingStyle text has no "<sender> :" prefix to strip.
         val message = if (isGroup != null) text else splitSender(text).second + "\n" + splitSender(bigText).second
-        if (settings.mentionEnabled && mentions(message, settings.keywords, settings.requireAtSymbol)) {
+        if (settings.mentionEnabled &&
+            (mentions(message, settings.keywords, settings.requireAtSymbol) || isBuiltInMention(message))
+        ) {
             return PingReason.MENTION
         }
+        if (settings.dmImportant && isGroup == null && isUnclear(title, text)) return PingReason.UNCLEAR
         return PingReason.NONE
     }
 }
-
-internal data class MailPing(val sender: String, val subject: String, val loud: Boolean)
-
-/** Reads the subject written by mail/ping-mail.gs: "[Ping!] 14:32 Kim Lee: Re: contract". */
-internal fun parseMailPing(text: String): MailPing? =
-    Regex("\\[Ping([!?])] \\d\\d:\\d\\d (.+?): (.*)").find(text)?.destructured
-        ?.let { (level, sender, subject) -> MailPing(sender, subject, loud = level == "!") }
 
 /** Splits LINE WORKS' "<sender> : <message>"; the sender is "" when there is no such prefix. */
 internal fun splitSender(text: String): Pair<String, String> {
@@ -67,6 +57,18 @@ internal fun isDirectMessage(title: String, text: String, isGroup: Boolean?): Bo
     val conversation = title.replace(Regex("^\\s*\\[[^\\]]*\\]\\s*"), "").trim()
     return sender.isNotBlank() && conversation.equals(sender, ignoreCase = true)
 }
+
+/**
+ * A chat message without LINE WORKS' usual "<sender> : ", such as when previews are switched off.
+ * It could be a DM, so it's better to ping than to miss it. Bot notices have another title.
+ */
+internal fun isUnclear(title: String, text: String): Boolean =
+    title.trimStart().startsWith("[Message]", ignoreCase = true) && " : " !in text
+
+/** "@All", and LINE WORKS' own notice for a mention, which doesn't contain the name. */
+internal fun isBuiltInMention(message: String): Boolean =
+    mentions(message, listOf("All"), requireAt = true) ||
+        Regex("you['’]ve been mentioned", RegexOption.IGNORE_CASE).containsMatchIn(message)
 
 /**
  * Whole-word match, so "Dom" doesn't match "freedom" or "domain". Only Latin letters and digits

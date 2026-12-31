@@ -41,10 +41,18 @@ class NotificationClassifierTest {
     }
 
     @Test
-    fun mailPings() {
-        assertEquals(MailPing("Kim Lee", "Re: contract", loud = true), parseMailPing("[Ping!] 14:32 Kim Lee: Re: contract\nOpen"))
-        assertEquals(MailPing("Kim", "", loud = false), parseMailPing("[Ping?] 09:05 Kim: "))
-        assertEquals(null, parseMailPing("Re: Ping! 14:32 Kim: hi"))
+    fun mentionsWithoutTheName() {
+        assertTrue(isBuiltInMention("@All please check"))
+        assertTrue(isBuiltInMention("You've been mentioned."))
+        assertFalse(isBuiltInMention("all good, @Allen is in"))
+    }
+
+    @Test
+    fun unclearMessagesPing() {
+        assertTrue(isUnclear("[Message] Kai Brieske", "Photo"))
+        assertTrue(isUnclear("[Message] Kai Brieske", "at 10:30"))
+        assertFalse(isUnclear("[Message] EU Brand and Performance", "Anna Mamontova : lunch")) // real
+        assertFalse(isUnclear("[NAVER WORKS] Friend added to Bot chat list", "[RATEL 대화 수집 봇] has been added")) // real
     }
 
     @Test

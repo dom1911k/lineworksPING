@@ -47,6 +47,11 @@ class PingNotificationListenerService : NotificationListenerService() {
         connected = true
         logNote(getString(R.string.log_listener_connected))
         Snooze.restore(this)
+        Notifier.clearNotListening(this)
+        Watchdog.schedule(this)
+        // Whatever arrived while we weren't connected is still in the notification shade.
+        val lastSeen = settings.lastEventTime
+        if (lastSeen > 0) activeNotifications?.filter { it.postTime > lastSeen }?.forEach { onNotificationPosted(it) }
     }
 
     override fun onListenerDisconnected() {
@@ -62,7 +67,7 @@ class PingNotificationListenerService : NotificationListenerService() {
         if (reason !in READ_REASONS) return
         // LINE WORKS seems to withdraw notifications early while its PC client is active. That
         // doesn't mean the message was read, so a quick removal must not clear the ping.
-        if (sbn.packageName != GMAIL_PACKAGE && System.currentTimeMillis() - sbn.postTime < MIN_READ_MS) return
+        if (System.currentTimeMillis() - sbn.postTime < MIN_READ_MS) return
         val nm = getSystemService(NotificationManager::class.java)
         nm.activeNotifications.filter { it.tag == sbn.key }.forEach { nm.cancel(it.tag, it.id) }
     }
@@ -87,22 +92,16 @@ class PingNotificationListenerService : NotificationListenerService() {
                 PingReason.NONE
             }
 
-            val (rawTitle, rawText) = extractText(sbn)
-            val bigText = sbn.notification?.extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)
-            val mail = if (pkg == GMAIL_PACKAGE) parseMailPing("$rawText\n$bigText") else null
-            val title = if (mail != null) getString(R.string.mail_title, mail.sender) else rawTitle
-            val text = mail?.subject ?: rawText
+            val (title, text) = extractText(sbn)
 
-            val important = reason != PingReason.NONE && reason != PingReason.MAIL_MAYBE
+            val important = monitored && !isSummary && reason != PingReason.NONE
             // Apps often re-post/update the same notification, firing this twice.
             // Ignore a repeat of the same sender+text within a short window.
-            // Gmail does so whenever another mail arrives; its raw text has the time, so it's unique.
-            val duplicate = reason != PingReason.NONE &&
-                isDuplicate(pkg, rawTitle, rawText, if (mail != null) MAIL_DEDUPE_WINDOW_MS else DEDUPE_WINDOW_MS)
+            val duplicate = important && isDuplicate(pkg, title, text)
 
             // Count each important message once (skip duplicate re-posts).
-            if (!duplicate && (reason == PingReason.DIRECT_MESSAGE || reason == PingReason.MENTION)) {
-                settings.recordImportant(reason == PingReason.MENTION)
+            if (important && !duplicate) {
+                settings.recordImportant(reason != PingReason.DIRECT_MESSAGE)
             }
 
             // Auto-silence conditions.
@@ -111,14 +110,9 @@ class PingNotificationListenerService : NotificationListenerService() {
             val suppressedBySnooze = settings.isSnoozed()
             val suppressed = suppressedByCharging || suppressedByWifi || suppressedBySnooze
 
-            val sender = mail?.sender ?: splitSender(text).first.ifBlank { title }
+            val sender = if (reason == PingReason.UNCLEAR) title else splitSender(text).first.ifBlank { title }
             if (important && !duplicate && suppressedBySnooze) {
                 settings.missedSenders += sender.replace('\n', ' ')
-            }
-
-            if (reason == PingReason.MAIL_MAYBE && !duplicate) {
-                val openMail = Notifier.openChatIntent(this, pkg, sbn.notification?.contentIntent)
-                Notifier.notifyMaybe(this, title, text, openMail, sbn.key)
             }
 
             var pinged = false
@@ -140,7 +134,7 @@ class PingNotificationListenerService : NotificationListenerService() {
                     launchFullScreenAlert(AlertActivity.intent(this, title, text, openChat, sbn.key, id))
                 }
                 if (settings.readAloud && !inCall) {
-                    tts?.speak(buildSpokenText(reason, sender, if (mail != null) text else splitSender(text).second))
+                    tts?.speak(buildSpokenText(reason, sender, text))
                 }
             }
 
@@ -149,14 +143,13 @@ class PingNotificationListenerService : NotificationListenerService() {
                 isSummary -> getString(R.string.decision_group_summary)
                 reason == PingReason.NONE -> getString(R.string.decision_normal)
                 duplicate -> getString(R.string.decision_duplicate)
-                reason == PingReason.MAIL_MAYBE -> getString(R.string.decision_mail_maybe)
                 suppressedBySnooze -> getString(R.string.decision_snoozed)
                 suppressedByCharging -> getString(R.string.decision_charging)
                 suppressedByWifi -> getString(R.string.decision_wifi)
                 reason == PingReason.DIRECT_MESSAGE -> getString(R.string.decision_ping_dm)
                 reason == PingReason.MENTION -> getString(R.string.decision_ping_mention)
                 reason == PingReason.VIP -> getString(R.string.decision_ping_vip)
-                reason == PingReason.MAIL -> getString(R.string.decision_ping_mail)
+                reason == PingReason.UNCLEAR -> getString(R.string.decision_ping_unclear)
                 else -> getString(R.string.decision_normal)
             }
             EventLog.add(
@@ -179,6 +172,7 @@ class PingNotificationListenerService : NotificationListenerService() {
             )
         } catch (e: Exception) {
             Log.e(TAG, "Failed to process notification", e)
+            logNote("Error: $e")
         }
     }
 
@@ -211,11 +205,11 @@ class PingNotificationListenerService : NotificationListenerService() {
     }
 
     /** True if this exact sender+text was already pinged within the dedupe window. */
-    private fun isDuplicate(pkg: String, title: String, text: String, windowMs: Long): Boolean {
+    private fun isDuplicate(pkg: String, title: String, text: String): Boolean {
         val signature = "$pkg$title$text"
         val now = System.currentTimeMillis()
         val previous = recentPings[signature]
-        val duplicate = previous != null && (now - previous) < windowMs
+        val duplicate = previous != null && (now - previous) < DEDUPE_WINDOW_MS
         if (!duplicate) recentPings[signature] = now
         if (recentPings.size > 200) {
             recentPings.entries.removeAll { now - it.value > 60_000L }
@@ -230,14 +224,13 @@ class PingNotificationListenerService : NotificationListenerService() {
     }
 
     /** Builds a natural spoken sentence for text-to-speech. */
-    private fun buildSpokenText(reason: PingReason, sender: String, message: String): String {
+    private fun buildSpokenText(reason: PingReason, sender: String, text: String): String {
         val lead = when (reason) {
             PingReason.MENTION -> R.string.tts_mention
-            PingReason.VIP -> R.string.tts_vip
-            PingReason.MAIL -> R.string.tts_mail
-            else -> R.string.tts_dm
+            PingReason.DIRECT_MESSAGE -> R.string.tts_dm
+            else -> R.string.tts_vip
         }
-        return "${getString(lead, sender)}. $message"
+        return "${getString(lead, sender)}. ${splitSender(text).second}"
     }
 
     /** True if the phone is currently plugged into any charger (AC/USB/wireless). */
@@ -277,7 +270,6 @@ class PingNotificationListenerService : NotificationListenerService() {
 
     companion object {
         private const val TAG = "LineWorksPing"
-        private const val MAIL_DEDUPE_WINDOW_MS = 24 * 60 * 60_000L
         private const val DEDUPE_WINDOW_MS = 8_000L
         private const val MIN_READ_MS = 15_000L
         private val READ_REASONS =

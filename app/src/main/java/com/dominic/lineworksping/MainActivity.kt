@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
+import android.media.AudioManager
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
@@ -114,6 +115,11 @@ class MainActivity : AppCompatActivity() {
             settings.fullScreenAlert = v
             renderStatus()
         }
+        binding.switchRingOnSilent.setOnCheckedChangeListener { _, v ->
+            settings.ringOnSilent = v
+            Notifier.ensureChannel(this, settings)
+            renderStatus()
+        }
         binding.switchBypassDnd.setOnCheckedChangeListener { _, v ->
             settings.bypassDnd = v
             Notifier.ensureChannel(this, settings)
@@ -158,6 +164,7 @@ class MainActivity : AppCompatActivity() {
         binding.switchDm.isChecked = settings.dmImportant
         binding.switchHideLocked.isChecked = settings.hideTextWhenLocked
         binding.switchLogAll.isChecked = settings.logAllApps
+        binding.switchRingOnSilent.isChecked = settings.ringOnSilent
         binding.switchBypassDnd.isChecked = settings.bypassDnd
         binding.switchFullScreen.isChecked = settings.fullScreenAlert
         binding.switchAlertVibrate.isChecked = settings.alertVibrate
@@ -172,6 +179,7 @@ class MainActivity : AppCompatActivity() {
         updateAppsLabel()
         updateWifiStatus()
         reconnectListener()
+        Watchdog.schedule(this)
         updateHealthStatus()
         updateSnoozeStatus()
         renderStatus()
@@ -223,10 +231,28 @@ class MainActivity : AppCompatActivity() {
         list += Requirement(getString(R.string.req_access), isNotificationAccessGranted()) {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
+        list += Requirement(getString(R.string.req_line_works), LINE_WORKS_PACKAGE in settings.monitoredPackages) {
+            settings.monitoredPackages += LINE_WORKS_PACKAGE
+            updateAppsLabel()
+            renderStatus()
+        }
+        if (settings.mentionEnabled) {
+            list += Requirement(getString(R.string.req_name), settings.keywords.isNotEmpty()) {
+                binding.editKeywords.requestFocus()
+            }
+        }
+        // The pings' own category can be muted or turned down separately in the system settings.
+        val channel = nm.getNotificationChannel(Notifier.ensureChannel(this, settings))
         list += Requirement(
             getString(R.string.req_popup),
-            NotificationManagerCompat.from(this).areNotificationsEnabled()
+            NotificationManagerCompat.from(this).areNotificationsEnabled() &&
+                channel.importance >= NotificationManager.IMPORTANCE_HIGH
         ) { openAppNotificationSettings() }
+        val stream = if (settings.ringOnSilent) AudioManager.STREAM_ALARM else AudioManager.STREAM_NOTIFICATION
+        list += Requirement(
+            getString(if (settings.ringOnSilent) R.string.req_alarm_volume else R.string.req_volume),
+            getSystemService(AudioManager::class.java).getStreamVolume(stream) > 0
+        ) { startActivity(Intent(Settings.ACTION_SOUND_SETTINGS)) }
         list += Requirement(getString(R.string.req_battery), isBatteryOptimizationIgnored()) {
             requestIgnoreBattery()
         }

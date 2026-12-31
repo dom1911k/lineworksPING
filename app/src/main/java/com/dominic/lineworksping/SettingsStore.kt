@@ -68,6 +68,11 @@ class SettingsStore(context: Context) {
         get() = prefs.getString(KEY_SOUND, null)
         set(v) = prefs.edit().putString(KEY_SOUND, v).apply()
 
+    /** Play the ping at alarm volume, which also sounds while the phone is on silent or vibrate. */
+    var ringOnSilent: Boolean
+        get() = prefs.getBoolean(KEY_RING_ON_SILENT, true)
+        set(v) = prefs.edit().putBoolean(KEY_RING_ON_SILENT, v).apply()
+
     /** Whether important pings should pierce Do Not Disturb. */
     var bypassDnd: Boolean
         get() = prefs.getBoolean(KEY_BYPASS_DND, true)
@@ -198,6 +203,7 @@ class SettingsStore(context: Context) {
         private const val KEY_ENABLED = "enabled"
         private const val KEY_PACKAGES = "packages"
         private const val KEY_KEYWORDS = "keywords"
+        private const val KEY_RING_ON_SILENT = "ring_on_silent"
         private const val KEY_VIPS = "vips"
         private const val KEY_REPEAT = "repeat_until_seen"
         private const val KEY_MENTION = "mention_enabled"

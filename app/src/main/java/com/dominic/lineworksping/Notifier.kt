@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicInteger
  *
  * A notification channel's sound / DND behaviour is fixed at creation time and
  * cannot be edited afterwards, so the channel id is derived from the current
- * (sound, bypassDnd) settings. Changing either creates a fresh channel and the
+ * (sound, bypassDnd, ringOnSilent) settings. Changing either creates a fresh channel and the
  * stale ones are removed.
  */
 object Notifier {
@@ -25,7 +25,8 @@ object Notifier {
     private const val CHANNEL_PREFIX = "ping_v2_"
     private const val MISSED_CHANNEL = "missed_while_paused"
     private const val MISSED_ID = 1
-    private const val MAYBE_CHANNEL = "maybe"
+    private const val PROBLEM_CHANNEL = "not_listening"
+    private const val PROBLEM_ID = 2
     // Starts from the clock, so a restarted app never reuses the id of a ping still showing.
     private val idGenerator = AtomicInteger((System.currentTimeMillis() / 1000).toInt())
     private val vibration = longArrayOf(0, 250, 150, 250)
@@ -40,7 +41,8 @@ object Notifier {
         // is already granted, so the granted state is part of the channel identity:
         // flipping access on later yields a new channel that can actually bypass.
         val bypass = settings.bypassDnd && nm.isNotificationPolicyAccessGranted
-        val channelId = CHANNEL_PREFIX + Integer.toHexString(("$soundUri|$bypass").hashCode())
+        val usage = if (settings.ringOnSilent) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_NOTIFICATION
+        val channelId = CHANNEL_PREFIX + Integer.toHexString(("$soundUri|$bypass|$usage").hashCode())
 
         if (nm.getNotificationChannel(channelId) == null) {
             // Drop any earlier channels of ours so the system settings list stays clean.
@@ -55,7 +57,7 @@ object Notifier {
             ).apply {
                 description = context.getString(R.string.channel_desc)
                 val attrs = AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setUsage(usage)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build()
                 setSound(soundUri, attrs)
@@ -176,21 +178,30 @@ object Notifier {
         post(context, null, MISSED_ID, builder)
     }
 
-    /** Silent notification for a mail that may or may not need an answer. */
-    fun notifyMaybe(context: Context, title: String, text: String, openChat: PendingIntent, tag: String) {
+    /** Without this, a listener that Android has stopped would look just like a quiet day. */
+    fun notifyNotListening(context: Context) {
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(
-                MAYBE_CHANNEL, context.getString(R.string.maybe_channel), NotificationManager.IMPORTANCE_LOW
+                PROBLEM_CHANNEL, context.getString(R.string.problem_channel), NotificationManager.IMPORTANCE_HIGH
             )
         )
-        val builder = NotificationCompat.Builder(context, MAYBE_CHANNEL)
+        val text = context.getString(R.string.problem_text)
+        val builder = NotificationCompat.Builder(context, PROBLEM_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_ping)
-            .setContentTitle(title)
+            .setContentTitle(context.getString(R.string.problem_title))
             .setContentText(text)
-            .setAutoCancel(true)
-            .setContentIntent(openChat)
-        post(context, tag, nextId(), builder)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setOnlyAlertOnce(true)
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    context, 3, Intent(context, MainActivity::class.java),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            )
+        post(context, null, PROBLEM_ID, builder)
     }
+
+    fun clearNotListening(context: Context) = NotificationManagerCompat.from(context).cancel(PROBLEM_ID)
 
     private fun post(context: Context, tag: String?, id: Int, builder: NotificationCompat.Builder): Boolean {
         return try {

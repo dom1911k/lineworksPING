@@ -369,6 +369,12 @@
                     android:layout_height="wrap_content"
                     android:text="@string/rule_bypass_dnd" />
 
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchRingOnSilent"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/ring_on_silent" />
+
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

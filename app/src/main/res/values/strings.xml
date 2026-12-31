@@ -21,8 +21,14 @@
     <string name="snooze_status">⏸ Paused until %1$s (resumes automatically)</string>
     <string name="resume_now">Resume now</string>
     <string name="missed_channel">Missed while paused</string>
-    <string name="maybe_channel">Mails that may need an answer (silent)</string>
-    <string name="mail_title">Mail from %1$s</string>
+    <string name="problem_channel">Ping isn’t listening</string>
+    <string name="problem_title">You’re not getting pings right now</string>
+    <string name="problem_text">Android stopped LINE WORKS Ping from seeing notifications. Tap to open the app, which usually fixes it. If not, turn notification access off and on again.</string>
+    <string name="req_line_works">LINE WORKS is being watched</string>
+    <string name="req_name">Your name is filled in</string>
+    <string name="req_volume">Notification volume is turned up</string>
+    <string name="req_alarm_volume">Alarm volume is turned up</string>
+    <string name="ring_on_silent">Ring even when the phone is on silent (uses alarm volume)</string>
     <string name="open_chat">Open chat</string>
     <string name="text_hidden">New message — unlock to read it</string>
     <string name="rule_hide_locked">Hide message text while the phone is locked</string>
@@ -42,7 +48,6 @@
     <string name="tts_dm">Direct message from %1$s</string>
     <string name="tts_mention">Mention from %1$s</string>
     <string name="tts_vip">Message from %1$s</string>
-    <string name="tts_mail">Mail from %1$s</string>
 
     <string name="health_ok">Listener: connected ✓ — last notification from a watched app: %1$s</string>
     <string name="health_bad">Listener: NOT connected — grant notification access and exclude the app from battery optimisation. Last notification from a watched app: %1$s</string>
@@ -156,8 +161,7 @@
     <string name="decision_ping_dm">PING · direct message</string>
     <string name="decision_ping_mention">PING · @mention</string>
     <string name="decision_ping_vip">PING · VIP</string>
-    <string name="decision_ping_mail">PING · mail</string>
-    <string name="decision_mail_maybe">Quiet · mail may need an answer</string>
+    <string name="decision_ping_unclear">PING · unclear, could be a DM</string>
     <string name="decision_normal">normal — no ping</string>
     <string name="decision_charging">important, but suppressed (charging)</string>
     <string name="decision_wifi">important, but suppressed (office Wi-Fi)</string>
