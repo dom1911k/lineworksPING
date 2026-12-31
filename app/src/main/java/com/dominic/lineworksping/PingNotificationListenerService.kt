@@ -2,7 +2,6 @@ package com.dominic.lineworksping
 
 import android.app.Notification
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
@@ -12,7 +11,6 @@ import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
-import java.time.LocalDate
 
 /**
  * Listens to notifications posted by other apps. For each notification from a
@@ -34,6 +32,7 @@ class PingNotificationListenerService : NotificationListenerService() {
         classifier = NotificationClassifier(settings)
         tts = TtsSpeaker(this)
         Notifier.ensureChannel(this, settings)
+        EventLog.load(this)
     }
 
     override fun onDestroy() {
@@ -97,7 +96,7 @@ class PingNotificationListenerService : NotificationListenerService() {
 
             // Count each important message once (skip duplicate re-posts).
             if (important && !duplicate) {
-                settings.recordImportant(reason == PingReason.MENTION, LocalDate.now().toEpochDay())
+                settings.recordImportant(reason == PingReason.MENTION)
             }
 
             // Auto-silence conditions.
@@ -117,15 +116,16 @@ class PingNotificationListenerService : NotificationListenerService() {
                 val inCall = getSystemService(AudioManager::class.java).mode != AudioManager.MODE_NORMAL
                 val takeover = settings.fullScreenAlert && !inCall
                 val openChat = Notifier.openChatIntent(this, pkg, sbn.notification?.contentIntent)
+                val id = Notifier.nextId()
                 pinged = Notifier.notifyImportant(
-                    this, settings, title, text, openChat, tag = sbn.key, fullScreen = takeover
+                    this, settings, title, text, openChat, sbn.key, id, fullScreen = takeover
                 )
                 Log.d(TAG, "Important notification ($reason) from $pkg, shown=$pinged")
                 // The notification's full-screen intent only fires when the screen is
                 // off/locked. With "Display over other apps" granted we can launch the
                 // takeover directly, so it shows even while the phone is in use.
                 if (takeover && Settings.canDrawOverlays(this)) {
-                    launchFullScreenAlert(title, text, openChat)
+                    launchFullScreenAlert(AlertActivity.intent(this, title, text, openChat, sbn.key, id))
                 }
                 if (settings.readAloud && !inCall) {
                     tts?.speak(buildSpokenText(reason, sender, text))
@@ -158,7 +158,8 @@ class PingNotificationListenerService : NotificationListenerService() {
                     }.take(140),
                     decision = decision,
                     pinged = pinged,
-                    detail = buildDetail(sbn, decision)
+                    detail = buildDetail(sbn, decision),
+                    important = important && !duplicate
                 )
             )
         } catch (e: Exception) {
@@ -230,11 +231,9 @@ class PingNotificationListenerService : NotificationListenerService() {
         return plugged != 0
     }
 
-    private fun launchFullScreenAlert(title: String, text: String, openChat: PendingIntent) {
+    private fun launchFullScreenAlert(alert: Intent) {
         try {
-            startActivity(
-                AlertActivity.intent(this, title, text, openChat).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
+            startActivity(alert.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: Exception) {
             Log.e(TAG, "Failed to launch full-screen alert", e)
         }

@@ -6,6 +6,7 @@ name: Build APK
 on:
   push:
     branches: ["**"]
+    paths-ignore: ["**.md"]
   workflow_dispatch:
 
 permissions:
@@ -40,7 +41,22 @@ jobs:
           echo "code=${{ github.run_number }}" >> "$GITHUB_OUTPUT"
           echo "name=1.0.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
+      # Without the secrets, build.gradle falls back to the committed key.
+      - name: Load signing key
+        env:
+          SIGNING_KEY_BASE64: ${{ secrets.SIGNING_KEY_BASE64 }}
+        run: |
+          if [ -n "$SIGNING_KEY_BASE64" ]; then
+            echo "$SIGNING_KEY_BASE64" | base64 -di > "$RUNNER_TEMP/signing.p12"
+            echo "SIGNING_KEY_FILE=$RUNNER_TEMP/signing.p12" >> "$GITHUB_ENV"
+            echo "Using the PRIVATE key from the repository secrets."
+          else
+            echo "Using the old PUBLIC key from the repository."
+          fi
+
       - name: Test and build debug APK
+        env:
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: >
           ./gradlew testDebugUnitTest assembleDebug --no-daemon --stacktrace
           -PappVersionCode=${{ steps.ver.outputs.code }}
@@ -60,7 +76,9 @@ jobs:
           path: dist/*.apk
           if-no-files-found: error
 
+      # Other branches are only built and tested; the phone is never offered them.
       - name: Publish Release
+        if: github.ref_name == github.event.repository.default_branch
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.name }}

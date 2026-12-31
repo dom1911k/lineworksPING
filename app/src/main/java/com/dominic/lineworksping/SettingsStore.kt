@@ -2,6 +2,7 @@ package com.dominic.lineworksping
 
 import android.content.Context
 import android.content.SharedPreferences
+import java.time.LocalDate
 
 /**
  * Thin wrapper over SharedPreferences holding all user-configurable settings.
@@ -108,19 +109,19 @@ class SettingsStore(context: Context) {
         get() = prefs.getInt(KEY_MEN_TOTAL, 0)
         private set(v) = prefs.edit().putInt(KEY_MEN_TOTAL, v).apply()
     var dmToday: Int
-        get() = prefs.getInt(KEY_DM_TODAY, 0)
+        get() = if (statDay == today()) prefs.getInt(KEY_DM_TODAY, 0) else 0
         private set(v) = prefs.edit().putInt(KEY_DM_TODAY, v).apply()
     var mentionToday: Int
-        get() = prefs.getInt(KEY_MEN_TODAY, 0)
+        get() = if (statDay == today()) prefs.getInt(KEY_MEN_TODAY, 0) else 0
         private set(v) = prefs.edit().putInt(KEY_MEN_TODAY, v).apply()
     private var statDay: Long
         get() = prefs.getLong(KEY_STAT_DAY, 0L)
         set(v) = prefs.edit().putLong(KEY_STAT_DAY, v).apply()
 
     /** Records one important message for the stats counters, rolling over daily. */
-    fun recordImportant(isMention: Boolean, todayEpochDay: Long) {
-        if (statDay != todayEpochDay) {
-            statDay = todayEpochDay
+    fun recordImportant(isMention: Boolean) {
+        if (statDay != today()) {
+            statDay = today()
             dmToday = 0
             mentionToday = 0
         }
@@ -132,6 +133,8 @@ class SettingsStore(context: Context) {
             dmToday += 1
         }
     }
+
+    private fun today() = LocalDate.now().toEpochDay()
 
     fun resetStats() {
         dmTotal = 0; mentionTotal = 0; dmToday = 0; mentionToday = 0

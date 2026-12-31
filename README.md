@@ -54,10 +54,11 @@ Standard Gradle/Kotlin Android project. Open in **Android Studio** and Run, or:
 
 ## Getting the APK without Android Studio (GitHub Actions)
 
-Every push builds the APK on GitHub's runners and:
+Every push tests and builds the APK on GitHub's runners (Markdown-only changes are
+skipped) and:
 
 1. uploads it as a workflow **artifact**, and
-2. publishes it as a **GitHub Release** asset (named
+2. on the default branch, publishes it as a **GitHub Release** asset (named
    `lineworks-ping-<version>-<versionCode>.apk`).
 
 Grab the latest from the repo's **Releases** page and sideload it.
@@ -73,8 +74,10 @@ The app can update itself from **GitHub Releases**:
 > **This requires the repository to be PUBLIC.** An Android app can't download
 > release assets from a private repo without embedding credentials. Flip it in
 > **GitHub → repo → Settings → General → Danger Zone → Change visibility →
-> Public**. Note that `app/debug.keystore`, the key that signs the APKs, is public
-> too, so only install updates from this repository. The updater points at
+> Public**. APKs are signed with the private key in the `SIGNING_KEY_BASE64` and
+> `SIGNING_KEY_PASSWORD` repository secrets. While those aren't set, the public
+> `app/debug.keystore` is used, so only install updates from this repository. The
+> updater points at
 > `dom1911k/lineworksPING`'s latest release and compares its `versionCode`
 > against the installed build.
 
@@ -83,16 +86,13 @@ so newer pushes always look "newer" to the updater.
 
 ## First-run setup (on the phone)
 
-1. Open **LINE WORKS Ping**.
-2. **Notification access** → *Open access settings* → enable "LINE WORKS Ping".
-3. Make sure **pop-up notifications are allowed** (the app requests this; you can
-   double-check via *Notification settings*).
-4. **Apps to watch** → *Choose apps* → tick **LINE WORKS**.
-5. **What counts as important** → keep *Direct messages* on and type your
+1. Open **LINE WORKS Ping** and tap **Fix** on each open item in **Setup status**.
+   If Android says the notification access setting is restricted: phone Settings →
+   Apps → LINE WORKS Ping → ⋮ → *Allow restricted settings*, then try again.
+2. **Apps to watch** → *Choose apps* → tick **LINE WORKS**.
+3. **What triggers a ping** → keep *Direct messages* on and type your
    name(s)/keywords for *@mentions*.
-6. **Alert sound** → *Choose sound*, then *Test ping* to preview the full pop-up.
-7. **Do Not Disturb** → turn on *Let important pings through* and *Grant Do Not
-   Disturb access* if you want pings during DND.
+4. **Alert & sound** → *Choose sound*, then *Test ping* to preview the alert.
 
 ## Notes & tuning
 

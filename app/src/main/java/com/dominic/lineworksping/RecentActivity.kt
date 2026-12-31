@@ -28,6 +28,7 @@ class RecentActivity : AppCompatActivity() {
         binding = ActivityRecentBinding.inflate(layoutInflater)
         setContentView(binding.root)
         settings = SettingsStore(this)
+        EventLog.load(this)
 
         binding.recycler.layoutManager = LinearLayoutManager(this)
         binding.recycler.adapter = adapter

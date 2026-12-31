@@ -45,14 +45,6 @@
     <string name="health_reconnecting">Listener: NOT connected, reconnecting… If this stays, switch notification access off and on again. Last notification from a watched app: %1$s</string>
     <string name="health_never">none yet</string>
 
-    <string name="section_access">1. Notification access</string>
-    <string name="open_access_settings">Open access settings</string>
-    <string name="access_granted">Notification access: granted ✓</string>
-    <string name="access_not_granted">Notification access: NOT granted — tap below and enable “LINE WORKS Ping”.</string>
-    <string name="notif_enabled">Pop-up notifications: allowed ✓</string>
-    <string name="notif_disabled">Pop-up notifications: BLOCKED — tap below and allow notifications (and set them to pop on screen).</string>
-    <string name="open_notif_settings">Notification settings</string>
-
     <string name="status_title">Setup status</string>
     <string name="status_all_set">✓ You’re all set — everything needed is granted.</string>
     <string name="fix">Fix</string>
@@ -95,14 +87,7 @@
     <string name="test_body">If you can see and hear this, important messages will alert you the same way.</string>
     <string name="test_blocked">Couldn’t show the notification. Enable pop-up notifications in section 1.</string>
 
-    <string name="section_fullscreen">5. Full-screen alert</string>
     <string name="rule_fullscreen">Show a full-screen colourful alert that takes over the screen</string>
-    <string name="fsi_allowed">Full-screen alerts: allowed ✓</string>
-    <string name="fsi_needed">Full-screen alerts: not allowed — tap below to allow (Android 14+).</string>
-    <string name="allow_fullscreen">Allow full-screen alerts</string>
-    <string name="overlay_granted">Display over other apps: allowed ✓ — the alert pops over the screen even while you use the phone.</string>
-    <string name="overlay_needed">Display over other apps: NOT allowed — without this, the full-screen alert only appears when the screen is off/locked. Tap below to allow it while using the phone.</string>
-    <string name="allow_overlay">Allow display over other apps</string>
     <string name="alert_dismiss">Dismiss</string>
     <string name="alert_color_label">Colour style</string>
     <string name="alert_speed_label">Colour-cycling speed</string>
@@ -130,12 +115,7 @@
 
     <string name="section_dnd">Do Not Disturb</string>
     <string name="rule_bypass_dnd">Let important pings through Do Not Disturb</string>
-    <string name="dnd_granted">Do Not Disturb access: granted ✓ — pings will pierce DND.</string>
-    <string name="dnd_needed">Do Not Disturb access: NOT granted — tap below and allow it so pings work during DND.</string>
-    <string name="dnd_off">Pings will be silenced while Do Not Disturb is on.</string>
-    <string name="open_dnd_settings">Grant Do Not Disturb access</string>
 
-    <string name="section_updates">7. Updates</string>
     <string name="current_version">Installed version: %1$s</string>
     <string name="check_updates">Check for updates</string>
     <string name="checking_updates">Checking for updates…</string>

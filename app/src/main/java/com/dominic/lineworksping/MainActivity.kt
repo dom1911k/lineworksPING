@@ -494,6 +494,8 @@ class MainActivity : AppCompatActivity() {
         Thread {
             val result = UpdateManager.check()
             runOnUiThread {
+                // Showing a dialog on a closed screen would crash the app, listener included.
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 binding.btnCheckUpdate.isEnabled = true
                 when (result) {
                     is UpdateManager.CheckResult.UpToDate ->
@@ -546,6 +548,8 @@ class MainActivity : AppCompatActivity() {
         Thread {
             val file = UpdateManager.download(this, latest.apkUrl)
             runOnUiThread {
+                // Showing a dialog on a closed screen would crash the app, listener included.
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 binding.btnCheckUpdate.isEnabled = true
                 if (file == null) {
                     Toast.makeText(this, R.string.download_failed, Toast.LENGTH_LONG).show()

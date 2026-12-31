@@ -9,6 +9,8 @@ import android.content.Intent
 import android.content.IntentSender
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.util.TypedValue
@@ -18,12 +20,15 @@ import android.view.animation.Animation
 import android.view.animation.ScaleAnimation
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.NotificationManagerCompat
 import com.dominic.lineworksping.databinding.ActivityAlertBinding
+import java.lang.ref.WeakReference
 
 /**
  * A deliberately loud, full-screen alert whose look is driven by the user's
  * settings: colour style, cycling speed, text size, vibration, and pulsing.
- * Shown over the lock screen via a notification's full-screen intent.
+ * Shown over the lock screen via a notification's full-screen intent. Closes itself
+ * after a minute so it can't drain the battery; the notification stays.
  */
 class AlertActivity : AppCompatActivity() {
 
@@ -31,9 +36,11 @@ class AlertActivity : AppCompatActivity() {
     private lateinit var settings: SettingsStore
     private var colorAnimator: ValueAnimator? = null
     private var vibrator: Vibrator? = null
+    private val timeout = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        current = WeakReference(this)
         settings = SettingsStore(this)
         showOverLockScreen()
         binding = ActivityAlertBinding.inflate(layoutInflater)
@@ -47,19 +54,49 @@ class AlertActivity : AppCompatActivity() {
         binding.btnSnoozeLong.setOnClickListener { snooze(Snooze.MINUTES_LONG) }
         binding.btnSnoozeSleep.setOnClickListener { snooze(Snooze.MINUTES_SLEEP) }
 
+    }
+
+    override fun onStart() {
+        super.onStart()
+        startEffects()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        stopEffects()
+    }
+
+    /** Also restarts everything for a further message, so that one buzzes too. */
+    private fun startEffects() {
+        stopEffects()
         startColorCycle()
         if (settings.alertPulse) pulse(binding.alertTitle)
         if (settings.alertVibrate) startVibration()
+        timeout.removeCallbacksAndMessages(null)
+        timeout.postDelayed({ finish() }, TIMEOUT_MS)
+    }
+
+    private fun stopEffects() {
+        colorAnimator?.cancel()
+        vibrator?.cancel()
+        binding.alertTitle.clearAnimation()
+    }
+
+    private fun clearPing() {
+        NotificationManagerCompat.from(this)
+            .cancel(intent.getStringExtra(EXTRA_TAG), intent.getIntExtra(EXTRA_ID, 0))
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         bindContent(intent)
+        startEffects()
     }
 
     private fun snooze(minutes: Int) {
         Snooze.pause(this, minutes)
+        clearPing()
         val until = SettingsStore(this).snoozeUntil
         Toast.makeText(
             this,
@@ -92,6 +129,7 @@ class AlertActivity : AppCompatActivity() {
 
     private fun openChat() {
         val chat = openChatIntent() ?: return
+        clearPing()
         // Android 14+ blocks another app's PendingIntent unless the sender opts in.
         val options = if (Build.VERSION.SDK_INT >= 34) {
             ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(
@@ -185,30 +223,38 @@ class AlertActivity : AppCompatActivity() {
     private fun startVibration() {
         vibrator = getSystemService(Vibrator::class.java) ?: return
         val pattern = longArrayOf(0, 400, 250, 400, 250, 400)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrator?.vibrate(VibrationEffect.createWaveform(pattern, 0))
-        } else {
-            @Suppress("DEPRECATION")
-            vibrator?.vibrate(pattern, 0)
-        }
+        vibrator?.vibrate(VibrationEffect.createWaveform(pattern, 0))
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        colorAnimator?.cancel()
-        vibrator?.cancel()
-        binding.alertTitle.clearAnimation()
+        timeout.removeCallbacksAndMessages(null)
     }
 
     companion object {
         private const val EXTRA_TITLE = "extra_title"
         private const val EXTRA_TEXT = "extra_text"
         private const val EXTRA_OPEN_CHAT = "extra_open_chat"
+        private const val EXTRA_TAG = "extra_tag"
+        private const val EXTRA_ID = "extra_id"
+        private const val TIMEOUT_MS = 60_000L
 
-        fun intent(context: Context, title: String, text: String, openChat: PendingIntent? = null): Intent =
+        private var current: WeakReference<AlertActivity>? = null
+
+        fun closeIfShowing() {
+            current?.get()?.finish()
+        }
+
+        /** [tag] and [id] name the ping notification that belongs to this alert. */
+        fun intent(
+            context: Context, title: String, text: String,
+            openChat: PendingIntent? = null, tag: String? = null, id: Int = 0
+        ): Intent =
             Intent(context, AlertActivity::class.java)
                 .putExtra(EXTRA_TITLE, title)
                 .putExtra(EXTRA_TEXT, text)
                 .putExtra(EXTRA_OPEN_CHAT, openChat)
+                .putExtra(EXTRA_TAG, tag)
+                .putExtra(EXTRA_ID, id)
     }
 }

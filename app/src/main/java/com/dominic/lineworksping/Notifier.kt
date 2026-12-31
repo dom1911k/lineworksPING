@@ -25,8 +25,11 @@ object Notifier {
     private const val CHANNEL_PREFIX = "ping_v2_"
     private const val MISSED_CHANNEL = "missed_while_paused"
     private const val MISSED_ID = 1
-    private val idGenerator = AtomicInteger(2000)
+    // Starts from the clock, so a restarted app never reuses the id of a ping still showing.
+    private val idGenerator = AtomicInteger((System.currentTimeMillis() / 1000).toInt())
     private val vibration = longArrayOf(0, 250, 150, 250)
+
+    fun nextId(): Int = idGenerator.incrementAndGet()
 
     /** Creates (if needed) and returns the id of the channel matching current settings. */
     fun ensureChannel(context: Context, settings: SettingsStore): String {
@@ -89,11 +92,10 @@ object Notifier {
         text: String,
         openChat: PendingIntent,
         tag: String? = null,
+        notificationId: Int = nextId(),
         fullScreen: Boolean = false
     ): Boolean {
         val channelId = ensureChannel(context, settings)
-
-        val notificationId = idGenerator.incrementAndGet()
 
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_stat_ping)
@@ -106,10 +108,6 @@ object Notifier {
             .setAutoCancel(true)
             .setContentIntent(openChat)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            // Pre-Android-8 devices ignore channels; set these directly so they still pop.
-            .setSound(PingPlayer.resolveUri(settings))
-            .setVibrate(vibration)
-            .setDefaults(NotificationCompat.DEFAULT_LIGHTS)
             // Temporary pause that expires on its own, so it can't be left off.
             .addAction(
                 R.drawable.ic_stat_ping,
@@ -139,7 +137,7 @@ object Notifier {
 
         // Full-screen takeover: launches AlertActivity, and pops over the lock screen.
         if (fullScreen) {
-            val fsIntent = AlertActivity.intent(context, title, text, openChat)
+            val fsIntent = AlertActivity.intent(context, title, text, openChat, tag, notificationId)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             val fsPendingIntent = PendingIntent.getActivity(
                 context, 1, fsIntent,

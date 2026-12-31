@@ -17,6 +17,7 @@ class SnoozeReceiver : BroadcastReceiver() {
         }
 
         Snooze.pause(context, minutes)
+        AlertActivity.closeIfShowing()
 
         val notifId = intent.getIntExtra(EXTRA_NOTIF_ID, -1)
         if (notifId != -1) {
