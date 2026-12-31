@@ -90,12 +90,12 @@ class SettingsStore(context: Context) {
     val officeSsids: List<String>
         get() = officeSsidsRaw.split(',', '\n').map { it.trim() }.filter { it.isNotEmpty() }
 
-    // ---- Listener health ----
-    var listenerConnected: Boolean
-        get() = prefs.getBoolean(KEY_LISTENER_CONNECTED, false)
-        set(v) = prefs.edit().putBoolean(KEY_LISTENER_CONNECTED, v).apply()
+    /** Who wrote while pings were paused, one entry per message; shown when the pause ends. */
+    var missedSenders: List<String>
+        get() = prefs.getString(KEY_MISSED, "").orEmpty().lines().filter { it.isNotEmpty() }
+        set(v) = prefs.edit().putString(KEY_MISSED, v.joinToString("\n")).apply()
 
-    /** When the listener last saw any notification (epoch millis), 0 if never. */
+    /** When a watched app last posted a notification (epoch millis), 0 if never. */
     var lastEventTime: Long
         get() = prefs.getLong(KEY_LAST_EVENT, 0L)
         set(v) = prefs.edit().putLong(KEY_LAST_EVENT, v).apply()
@@ -136,6 +136,11 @@ class SettingsStore(context: Context) {
     fun resetStats() {
         dmTotal = 0; mentionTotal = 0; dmToday = 0; mentionToday = 0
     }
+
+    /** Whether message text stays hidden until the phone is unlocked. */
+    var hideTextWhenLocked: Boolean
+        get() = prefs.getBoolean(KEY_HIDE_LOCKED, true)
+        set(v) = prefs.edit().putBoolean(KEY_HIDE_LOCKED, v).apply()
 
     /** Troubleshooting: record every notification (not just monitored apps) in the log. */
     var logAllApps: Boolean
@@ -187,7 +192,8 @@ class SettingsStore(context: Context) {
         private const val KEY_READ_ALOUD = "read_aloud"
         private const val KEY_WIFI = "silence_office_wifi"
         private const val KEY_SSIDS = "office_ssids"
-        private const val KEY_LISTENER_CONNECTED = "listener_connected"
+        private const val KEY_MISSED = "missed_senders"
+        private const val KEY_HIDE_LOCKED = "hide_text_when_locked"
         private const val KEY_LAST_EVENT = "last_event_time"
         private const val KEY_DM_TOTAL = "dm_total"
         private const val KEY_MEN_TOTAL = "mention_total"

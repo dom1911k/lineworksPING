@@ -1,8 +1,12 @@
 package com.dominic.lineworksping
 
 import android.app.Notification
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.AudioManager
 import android.os.BatteryManager
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
@@ -34,33 +38,45 @@ class PingNotificationListenerService : NotificationListenerService() {
 
     override fun onDestroy() {
         super.onDestroy()
+        connected = false
         tts?.shutdown()
         tts = null
     }
 
     override fun onListenerConnected() {
         super.onListenerConnected()
-        settings.listenerConnected = true
+        connected = true
         logNote(getString(R.string.log_listener_connected))
+        Snooze.restore(this)
     }
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
-        settings.listenerConnected = false
+        connected = false
         logNote(getString(R.string.log_listener_disconnected))
+        requestRebind(ComponentName(this, PingNotificationListenerService::class.java))
+    }
+
+    /** Clears our ping once the original message was read or swiped away. */
+    override fun onNotificationRemoved(sbn: StatusBarNotification?, rankingMap: RankingMap?, reason: Int) {
+        sbn ?: return
+        if (reason !in READ_REASONS) return
+        // LINE WORKS seems to withdraw notifications early while its PC client is active. That
+        // doesn't mean the message was read, so a quick removal must not clear the ping.
+        if (System.currentTimeMillis() - sbn.postTime < MIN_READ_MS) return
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.activeNotifications.filter { it.tag == sbn.key }.forEach { nm.cancel(it.tag, it.id) }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         sbn ?: return
         try {
-            // Liveness marker (updated even when disabled) for the health indicator.
-            settings.lastEventTime = System.currentTimeMillis()
-            if (!settings.enabled) return
-
             val pkg = sbn.packageName ?: return
             if (pkg == packageName) return
 
             val monitored = pkg in settings.monitoredPackages
+            if (monitored) settings.lastEventTime = System.currentTimeMillis()
+            if (!settings.enabled) return
             if (!monitored && !settings.logAllApps) return
 
             val isSummary = sbn.notification != null &&
@@ -90,20 +106,29 @@ class PingNotificationListenerService : NotificationListenerService() {
             val suppressedBySnooze = settings.isSnoozed()
             val suppressed = suppressedByCharging || suppressedByWifi || suppressedBySnooze
 
+            val sender = splitSender(text).first.ifBlank { title }
+            if (important && !duplicate && suppressedBySnooze) {
+                settings.missedSenders += sender.replace('\n', ' ')
+            }
+
             var pinged = false
             if (important && !duplicate && !suppressed) {
+                // Don't take over the screen or talk during a phone or video call.
+                val inCall = getSystemService(AudioManager::class.java).mode != AudioManager.MODE_NORMAL
+                val takeover = settings.fullScreenAlert && !inCall
+                val openChat = Notifier.openChatIntent(this, pkg, sbn.notification?.contentIntent)
                 pinged = Notifier.notifyImportant(
-                    this, settings, title, text, pkg, sbn.notification?.contentIntent
+                    this, settings, title, text, openChat, tag = sbn.key, fullScreen = takeover
                 )
                 Log.d(TAG, "Important notification ($reason) from $pkg, shown=$pinged")
                 // The notification's full-screen intent only fires when the screen is
                 // off/locked. With "Display over other apps" granted we can launch the
                 // takeover directly, so it shows even while the phone is in use.
-                if (settings.fullScreenAlert && Settings.canDrawOverlays(this)) {
-                    launchFullScreenAlert(title, text)
+                if (takeover && Settings.canDrawOverlays(this)) {
+                    launchFullScreenAlert(title, text, openChat)
                 }
-                if (settings.readAloud) {
-                    tts?.speak(buildSpokenText(reason, title, text))
+                if (settings.readAloud && !inCall) {
+                    tts?.speak(buildSpokenText(reason, sender, text))
                 }
             }
 
@@ -189,16 +214,13 @@ class PingNotificationListenerService : NotificationListenerService() {
     }
 
     /** Builds a natural spoken sentence for text-to-speech. */
-    private fun buildSpokenText(reason: PingReason, title: String, text: String): String {
-        val idx = text.indexOfFirst { it == ':' || it == '：' }
-        val sender = if (idx > 0) text.substring(0, idx).trim() else title
-        val body = if (idx > 0) text.substring(idx + 1).trim() else text
+    private fun buildSpokenText(reason: PingReason, sender: String, text: String): String {
         val lead = if (reason == PingReason.MENTION) {
             getString(R.string.tts_mention, sender)
         } else {
             getString(R.string.tts_dm, sender)
         }
-        return "$lead. $body"
+        return "$lead. ${splitSender(text).second}"
     }
 
     /** True if the phone is currently plugged into any charger (AC/USB/wireless). */
@@ -208,13 +230,10 @@ class PingNotificationListenerService : NotificationListenerService() {
         return plugged != 0
     }
 
-    private fun launchFullScreenAlert(title: String, text: String) {
+    private fun launchFullScreenAlert(title: String, text: String, openChat: PendingIntent) {
         try {
             startActivity(
-                Intent(this, AlertActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    .putExtra(AlertActivity.EXTRA_TITLE, title)
-                    .putExtra(AlertActivity.EXTRA_TEXT, text)
+                AlertActivity.intent(this, title, text, openChat).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         } catch (e: Exception) {
             Log.e(TAG, "Failed to launch full-screen alert", e)
@@ -244,5 +263,13 @@ class PingNotificationListenerService : NotificationListenerService() {
     companion object {
         private const val TAG = "LineWorksPing"
         private const val DEDUPE_WINDOW_MS = 8_000L
+        private const val MIN_READ_MS = 15_000L
+        private val READ_REASONS =
+            setOf(REASON_CLICK, REASON_CANCEL, REASON_APP_CANCEL, REASON_APP_CANCEL_ALL)
+
+        /** Whether Android is delivering notifications right now; false again if the process dies. */
+        @Volatile
+        var connected = false
+            private set
     }
 }

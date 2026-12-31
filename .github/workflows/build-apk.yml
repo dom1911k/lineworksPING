@@ -40,9 +40,9 @@ jobs:
           echo "code=${{ github.run_number }}" >> "$GITHUB_OUTPUT"
           echo "name=1.0.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
-      - name: Build debug APK
+      - name: Test and build debug APK
         run: >
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          ./gradlew testDebugUnitTest assembleDebug --no-daemon --stacktrace
           -PappVersionCode=${{ steps.ver.outputs.code }}
           -PappVersionName=${{ steps.ver.outputs.name }}
 

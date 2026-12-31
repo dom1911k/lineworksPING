@@ -20,6 +20,10 @@
     <string name="snoozed_toast">Pings paused until %1$s — they resume automatically.</string>
     <string name="snooze_status">⏸ Paused until %1$s (resumes automatically)</string>
     <string name="resume_now">Resume now</string>
+    <string name="missed_channel">Missed while paused</string>
+    <string name="open_chat">Open chat</string>
+    <string name="text_hidden">New message — unlock to read it</string>
+    <string name="rule_hide_locked">Hide message text while the phone is locked</string>
     <string name="rule_silence_charging">Stay silent while charging (e.g. overnight)</string>
     <string name="rule_office_wifi">Stay silent on office Wi-Fi</string>
     <string name="hint_ssids">Office Wi-Fi network name(s)</string>
@@ -28,6 +32,7 @@
     <string name="wifi_off">Office Wi-Fi silencing is off.</string>
     <string name="wifi_current">Currently connected to: %1$s</string>
     <string name="wifi_unknown">Can’t read the Wi-Fi name — grant Location and set it to “Allow all the time” so it works in the background.</string>
+    <string name="location_hint">Tap Permissions → Location → “Allow all the time”.</string>
     <string name="wifi_added">Added: %1$s</string>
     <string name="wifi_read_fail">Couldn’t read the Wi-Fi name. Connect to Wi-Fi, enable Location, then try again.</string>
 
@@ -35,8 +40,9 @@
     <string name="tts_dm">Direct message from %1$s</string>
     <string name="tts_mention">Mention from %1$s</string>
 
-    <string name="health_ok">Listener: connected ✓ — last message %1$s</string>
-    <string name="health_bad">Listener: NOT connected — grant notification access and exclude the app from battery optimisation. Last message %1$s</string>
+    <string name="health_ok">Listener: connected ✓ — last notification from a watched app: %1$s</string>
+    <string name="health_bad">Listener: NOT connected — grant notification access and exclude the app from battery optimisation. Last notification from a watched app: %1$s</string>
+    <string name="health_reconnecting">Listener: NOT connected, reconnecting… If this stays, switch notification access off and on again. Last notification from a watched app: %1$s</string>
     <string name="health_never">none yet</string>
 
     <string name="section_access">1. Notification access</string>
@@ -56,7 +62,7 @@
     <string name="req_fsi">Full-screen alerts (Android 14+)</string>
     <string name="req_overlay">Display over other apps</string>
     <string name="req_dnd">Bypass Do Not Disturb</string>
-    <string name="req_location">Location (for office Wi-Fi)</string>
+    <string name="req_location">Location “all the time” (for office Wi-Fi)</string>
     <string name="section_silence">Auto-silence</string>
     <string name="section_activity">Activity &amp; updates</string>
 
@@ -170,6 +176,11 @@
 
     <string name="channel_name">Important messages</string>
     <string name="channel_desc">Heads-up alerts for direct messages and @mentions.</string>
+
+    <plurals name="missed_title">
+        <item quantity="one">%d message while paused</item>
+        <item quantity="other">%d messages while paused</item>
+    </plurals>
 
     <plurals name="monitored_apps">
         <item quantity="one">%d app monitored</item>

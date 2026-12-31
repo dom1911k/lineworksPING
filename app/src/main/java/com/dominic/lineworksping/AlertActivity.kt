@@ -1,7 +1,12 @@
 package com.dominic.lineworksping
 
 import android.animation.ValueAnimator
+import android.app.ActivityOptions
+import android.app.KeyguardManager
+import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
+import android.content.IntentSender
 import android.os.Build
 import android.os.Bundle
 import android.os.VibrationEffect
@@ -37,6 +42,7 @@ class AlertActivity : AppCompatActivity() {
         bindContent(intent)
         applyTextSize()
         binding.btnDismiss.setOnClickListener { finish() }
+        binding.btnOpenChat.setOnClickListener { unlockThenOpenChat() }
         binding.btnSnoozeShort.setOnClickListener { snooze(Snooze.MINUTES_SHORT) }
         binding.btnSnoozeLong.setOnClickListener { snooze(Snooze.MINUTES_LONG) }
         binding.btnSnoozeSleep.setOnClickListener { snooze(Snooze.MINUTES_SLEEP) }
@@ -67,8 +73,40 @@ class AlertActivity : AppCompatActivity() {
         val title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
         val text = intent.getStringExtra(EXTRA_TEXT).orEmpty()
         binding.alertTitle.text = title.ifBlank { getString(R.string.app_name) }
-        binding.alertText.text = text
+        val hidden = settings.hideTextWhenLocked && getSystemService(KeyguardManager::class.java).isDeviceLocked
+        binding.alertText.text = if (hidden) getString(R.string.text_hidden) else text
         binding.alertText.visibility = if (text.isBlank()) View.GONE else View.VISIBLE
+        binding.btnOpenChat.visibility = if (openChatIntent() == null) View.GONE else View.VISIBLE
+    }
+
+    @Suppress("DEPRECATION")
+    private fun openChatIntent(): PendingIntent? = intent.getParcelableExtra(EXTRA_OPEN_CHAT)
+
+    private fun unlockThenOpenChat() {
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        if (!keyguard.isKeyguardLocked) return openChat()
+        keyguard.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+            override fun onDismissSucceeded() = openChat()
+        })
+    }
+
+    private fun openChat() {
+        val chat = openChatIntent() ?: return
+        // Android 14+ blocks another app's PendingIntent unless the sender opts in.
+        val options = if (Build.VERSION.SDK_INT >= 34) {
+            ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(
+                ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+            ).toBundle()
+        } else {
+            null
+        }
+        try {
+            startIntentSender(chat.intentSender, null, 0, 0, 0, options)
+        } catch (e: IntentSender.SendIntentException) {
+            // The chat link expired, so at least open the app.
+            chat.creatorPackage?.let { packageManager.getLaunchIntentForPackage(it) }?.let { startActivity(it) }
+        }
+        finish()
     }
 
     private fun applyTextSize() {
@@ -163,7 +201,14 @@ class AlertActivity : AppCompatActivity() {
     }
 
     companion object {
-        const val EXTRA_TITLE = "extra_title"
-        const val EXTRA_TEXT = "extra_text"
+        private const val EXTRA_TITLE = "extra_title"
+        private const val EXTRA_TEXT = "extra_text"
+        private const val EXTRA_OPEN_CHAT = "extra_open_chat"
+
+        fun intent(context: Context, title: String, text: String, openChat: PendingIntent? = null): Intent =
+            Intent(context, AlertActivity::class.java)
+                .putExtra(EXTRA_TITLE, title)
+                .putExtra(EXTRA_TEXT, text)
+                .putExtra(EXTRA_OPEN_CHAT, openChat)
     }
 }

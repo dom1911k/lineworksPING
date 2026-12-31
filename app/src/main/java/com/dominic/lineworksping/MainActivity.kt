@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.service.notification.NotificationListenerService
 import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.View
@@ -60,13 +61,24 @@ class MainActivity : AppCompatActivity() {
     ) { renderStatus() }
 
     private val locationPermission = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { updateWifiStatus(); renderStatus() }
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        updateWifiStatus()
+        renderStatus()
+        // No rationale means granted "while in use" or blocked for good: only settings can go further.
+        if (!isLocationAlwaysAllowed() &&
+            !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)
+        ) {
+            openLocationSettings()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        // Settings live in SettingsStore; restoring old view state would write stale switches back to it.
+        binding.root.getChildAt(0).isSaveFromParentEnabled = false
         settings = SettingsStore(this)
         Notifier.ensureChannel(this, settings)
 
@@ -76,18 +88,24 @@ class MainActivity : AppCompatActivity() {
             notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 
-        binding.switchEnabled.setOnCheckedChangeListener { _, v -> settings.enabled = v }
+        binding.switchEnabled.setOnCheckedChangeListener { _, v ->
+            settings.enabled = v
+            if (!v) Snooze.clear(this)
+            updateSnoozeStatus()
+        }
         binding.switchSilenceCharging.setOnCheckedChangeListener { _, v -> settings.silenceWhileCharging = v }
         binding.switchReadAloud.setOnCheckedChangeListener { _, v -> settings.readAloud = v }
         binding.switchOfficeWifi.setOnCheckedChangeListener { _, v ->
+            // Also fires when onResume loads the setting; only ask when the user flips it.
+            if (v && !settings.silenceOnOfficeWifi) ensureLocationPermission()
             settings.silenceOnOfficeWifi = v
-            if (v) ensureLocationPermission()
             updateWifiStatus()
             renderStatus()
         }
         binding.switchMention.setOnCheckedChangeListener { _, v -> settings.mentionEnabled = v }
         binding.switchRequireAt.setOnCheckedChangeListener { _, v -> settings.requireAtSymbol = v }
         binding.switchDm.setOnCheckedChangeListener { _, v -> settings.dmImportant = v }
+        binding.switchHideLocked.setOnCheckedChangeListener { _, v -> settings.hideTextWhenLocked = v }
         binding.switchLogAll.setOnCheckedChangeListener { _, v -> settings.logAllApps = v }
         binding.switchAlertVibrate.setOnCheckedChangeListener { _, v -> settings.alertVibrate = v }
         binding.switchAlertPulse.setOnCheckedChangeListener { _, v -> settings.alertPulse = v }
@@ -105,6 +123,7 @@ class MainActivity : AppCompatActivity() {
         binding.btnAddTile.setOnClickListener { addQuickTile() }
         binding.btnSleep8h.setOnClickListener {
             Snooze.pause(this, Snooze.MINUTES_SLEEP)
+            binding.switchEnabled.isChecked = true
             updateSnoozeStatus()
             Toast.makeText(
                 this,
@@ -135,6 +154,7 @@ class MainActivity : AppCompatActivity() {
         binding.switchMention.isChecked = settings.mentionEnabled
         binding.switchRequireAt.isChecked = settings.requireAtSymbol
         binding.switchDm.isChecked = settings.dmImportant
+        binding.switchHideLocked.isChecked = settings.hideTextWhenLocked
         binding.switchLogAll.isChecked = settings.logAllApps
         binding.switchBypassDnd.isChecked = settings.bypassDnd
         binding.switchFullScreen.isChecked = settings.fullScreenAlert
@@ -148,6 +168,7 @@ class MainActivity : AppCompatActivity() {
         updateSoundLabel()
         updateAppsLabel()
         updateWifiStatus()
+        reconnectListener()
         updateHealthStatus()
         updateSnoozeStatus()
         renderStatus()
@@ -222,9 +243,9 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (settings.silenceOnOfficeWifi) {
-            val granted = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
-                PackageManager.PERMISSION_GRANTED
-            list += Requirement(getString(R.string.req_location), granted) { ensureLocationPermission() }
+            list += Requirement(getString(R.string.req_location), isLocationAlwaysAllowed()) {
+                ensureLocationPermission()
+            }
         }
         return list
     }
@@ -298,8 +319,15 @@ class MainActivity : AppCompatActivity() {
 
     // ---- Listener health ----
 
+    /** Android sometimes leaves the listener unbound after an update or crash. */
+    private fun reconnectListener() {
+        if (!isNotificationAccessGranted() || PingNotificationListenerService.connected) return
+        NotificationListenerService.requestRebind(ComponentName(this, PingNotificationListenerService::class.java))
+        binding.textHealth.postDelayed({ updateHealthStatus() }, 3_000)
+    }
+
     private fun updateHealthStatus() {
-        val connected = isNotificationAccessGranted()
+        val connected = PingNotificationListenerService.connected
         val last = settings.lastEventTime
         val lastStr = if (last == 0L) {
             getString(R.string.health_never)
@@ -309,20 +337,47 @@ class MainActivity : AppCompatActivity() {
             ).toString()
         }
         binding.textHealth.text = getString(
-            if (connected) R.string.health_ok else R.string.health_bad, lastStr
+            when {
+                connected -> R.string.health_ok
+                isNotificationAccessGranted() -> R.string.health_reconnecting
+                else -> R.string.health_bad
+            },
+            lastStr
         )
+        binding.textHealth.setTextColor(if (connected) COLOR_OK else COLOR_WARN)
     }
 
     // ---- Office Wi-Fi ----
 
+    private fun isGranted(permission: String) =
+        checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
+    /** The listener reads the Wi-Fi name in the background, which "while in use" doesn't cover. */
+    private fun isLocationAlwaysAllowed() = isGranted(Manifest.permission.ACCESS_FINE_LOCATION) &&
+        (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+            isGranted(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
+
     private fun ensureLocationPermission() {
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+        if (!isGranted(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            // Android 12+ ignores a request for precise location without the approximate one.
+            locationPermission.launch(
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            )
+        } else if (!isLocationAlwaysAllowed()) {
+            openLocationSettings()
         }
     }
 
+    /** Android only offers "Allow all the time" on the app's own settings page. */
+    private fun openLocationSettings() {
+        Toast.makeText(this, R.string.location_hint, Toast.LENGTH_LONG).show()
+        startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        )
+    }
+
     private fun useCurrentWifi() {
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+        if (!isGranted(Manifest.permission.ACCESS_FINE_LOCATION)) {
             ensureLocationPermission()
             return
         }
@@ -365,15 +420,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun sendTestPing() {
         val shown = Notifier.notifyImportant(
-            this, settings, getString(R.string.test_title), getString(R.string.test_body)
+            this, settings, getString(R.string.test_title), getString(R.string.test_body),
+            Notifier.openChatIntent(this, packageName, null)
         )
-        if (settings.fullScreenAlert) {
-            startActivity(
-                Intent(this, AlertActivity::class.java)
-                    .putExtra(AlertActivity.EXTRA_TITLE, getString(R.string.test_title))
-                    .putExtra(AlertActivity.EXTRA_TEXT, getString(R.string.test_body))
-            )
-        }
+        if (settings.fullScreenAlert) previewAlert()
         if (!shown) {
             Toast.makeText(this, R.string.test_blocked, Toast.LENGTH_LONG).show()
         }
@@ -417,9 +467,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun previewAlert() {
         startActivity(
-            Intent(this, AlertActivity::class.java)
-                .putExtra(AlertActivity.EXTRA_TITLE, getString(R.string.test_title))
-                .putExtra(AlertActivity.EXTRA_TEXT, getString(R.string.test_body))
+            AlertActivity.intent(this, getString(R.string.test_title), getString(R.string.test_body))
         )
     }
 

@@ -258,9 +258,16 @@
                     android:background="?android:attr/listDivider" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchHideLocked"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/rule_hide_locked" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/switchFullScreen"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
                     android:text="@string/rule_fullscreen" />
 
                 <TextView

@@ -25,6 +25,7 @@
     <!-- Auto-pause on office Wi-Fi: read the connected network name (SSID). -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
 
     <application
@@ -56,12 +57,14 @@
             android:label="@string/title_recent"
             android:parentActivityName=".MainActivity" />
 
-        <!-- Full-screen takeover alert; shows over the lock screen. -->
+        <!-- Full-screen takeover alert; shows over the lock screen. Its own task, so that
+             dismissing it returns to the app in use and not to our settings. -->
         <activity
             android:name=".AlertActivity"
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleTop"
+            android:taskAffinity=""
             android:showWhenLocked="true"
             android:turnScreenOn="true"
             android:theme="@style/Theme.LineWorksPing" />
@@ -89,7 +92,7 @@
             </intent-filter>
         </service>
 
-        <!-- Handles the "Pause 20 min / 1 hour" notification actions. -->
+        <!-- Handles the notification's pause actions and the end of a pause. -->
         <receiver
             android:name=".SnoozeReceiver"
             android:exported="false" />

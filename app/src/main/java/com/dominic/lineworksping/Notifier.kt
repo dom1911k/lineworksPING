@@ -23,6 +23,8 @@ import java.util.concurrent.atomic.AtomicInteger
 object Notifier {
 
     private const val CHANNEL_PREFIX = "ping_v2_"
+    private const val MISSED_CHANNEL = "missed_while_paused"
+    private const val MISSED_ID = 1
     private val idGenerator = AtomicInteger(2000)
     private val vibration = longArrayOf(0, 250, 150, 250)
 
@@ -65,38 +67,31 @@ object Notifier {
     }
 
     /**
+     * What tapping a ping does: the source app's own tap action, which opens the actual chat,
+     * or else just that app, or else this one.
+     */
+    fun openChatIntent(context: Context, sourcePackage: String, sourceIntent: PendingIntent?): PendingIntent =
+        sourceIntent ?: PendingIntent.getActivity(
+            context, 0,
+            context.packageManager.getLaunchIntentForPackage(sourcePackage)
+                ?: Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+    /**
      * Posts an important-message heads-up notification. Returns true if it was shown.
-     *
-     * Tapping it fires [sourceContentIntent] — the original app's own tap action —
-     * so it opens the actual chat (e.g. in LINE WORKS). Falls back to launching the
-     * source app, then to opening this app's settings.
+     * [tag] is the source notification's key, so the ping can be cleared along with it.
      */
     fun notifyImportant(
         context: Context,
         settings: SettingsStore,
         title: String,
         text: String,
-        sourcePackage: String? = null,
-        sourceContentIntent: PendingIntent? = null
+        openChat: PendingIntent,
+        tag: String? = null,
+        fullScreen: Boolean = false
     ): Boolean {
         val channelId = ensureChannel(context, settings)
-
-        val contentIntent = sourceContentIntent
-            ?: sourcePackage?.let { pkg ->
-                context.packageManager.getLaunchIntentForPackage(pkg)?.let { launch ->
-                    PendingIntent.getActivity(
-                        context, 0, launch,
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                    )
-                }
-            }
-            ?: PendingIntent.getActivity(
-                context,
-                0,
-                Intent(context, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
 
         val notificationId = idGenerator.incrementAndGet()
 
@@ -109,7 +104,7 @@ object Notifier {
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setColor(0xFFFF1744.toInt())
             .setAutoCancel(true)
-            .setContentIntent(contentIntent)
+            .setContentIntent(openChat)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             // Pre-Android-8 devices ignore channels; set these directly so they still pop.
             .setSound(PingPlayer.resolveUri(settings))
@@ -119,26 +114,33 @@ object Notifier {
             .addAction(
                 R.drawable.ic_stat_ping,
                 context.getString(R.string.snooze_short),
-                snoozeIntent(context, Snooze.MINUTES_SHORT, notificationId)
+                snoozeIntent(context, Snooze.MINUTES_SHORT, notificationId, tag)
             )
             .addAction(
                 R.drawable.ic_stat_ping,
                 context.getString(R.string.snooze_long),
-                snoozeIntent(context, Snooze.MINUTES_LONG, notificationId)
+                snoozeIntent(context, Snooze.MINUTES_LONG, notificationId, tag)
             )
             .addAction(
                 R.drawable.ic_stat_ping,
                 context.getString(R.string.snooze_sleep),
-                snoozeIntent(context, Snooze.MINUTES_SLEEP, notificationId)
+                snoozeIntent(context, Snooze.MINUTES_SLEEP, notificationId, tag)
             )
 
+        if (settings.hideTextWhenLocked) {
+            builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(
+                NotificationCompat.Builder(context, channelId)
+                    .setSmallIcon(R.drawable.ic_stat_ping)
+                    .setContentTitle(title)
+                    .setContentText(context.getString(R.string.text_hidden))
+                    .build()
+            )
+        }
+
         // Full-screen takeover: launches AlertActivity, and pops over the lock screen.
-        if (settings.fullScreenAlert) {
-            val fsIntent = Intent(context, AlertActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                putExtra(AlertActivity.EXTRA_TITLE, title)
-                putExtra(AlertActivity.EXTRA_TEXT, text)
-            }
+        if (fullScreen) {
+            val fsIntent = AlertActivity.intent(context, title, text, openChat)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             val fsPendingIntent = PendingIntent.getActivity(
                 context, 1, fsIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -146,9 +148,39 @@ object Notifier {
             builder.setFullScreenIntent(fsPendingIntent, true)
         }
 
+        return post(context, tag, notificationId, builder)
+    }
+
+    /** Silent summary of who wrote during a pause: it can end at night, so it mustn't wake anyone. */
+    fun notifyMissed(context: Context, senders: List<String>) {
+        context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(
+                MISSED_CHANNEL, context.getString(R.string.missed_channel), NotificationManager.IMPORTANCE_LOW
+            )
+        )
+        val names = senders.groupingBy { it }.eachCount()
+            .map { (name, count) -> if (count > 1) "$name ($count)" else name }.joinToString()
+        val builder = NotificationCompat.Builder(context, MISSED_CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_ping)
+            .setContentTitle(
+                context.resources.getQuantityString(R.plurals.missed_title, senders.size, senders.size)
+            )
+            .setContentText(names)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(names))
+            .setAutoCancel(true)
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    context, 2, Intent(context, RecentActivity::class.java),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            )
+        post(context, null, MISSED_ID, builder)
+    }
+
+    private fun post(context: Context, tag: String?, id: Int, builder: NotificationCompat.Builder): Boolean {
         return try {
             if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
-            NotificationManagerCompat.from(context).notify(notificationId, builder.build())
+            NotificationManagerCompat.from(context).notify(tag, id, builder.build())
             true
         } catch (e: SecurityException) {
             // POST_NOTIFICATIONS not granted (Android 13+); nothing we can do here.
@@ -157,11 +189,12 @@ object Notifier {
     }
 
     /** A broadcast that pauses pings for [minutes] and clears this notification. */
-    private fun snoozeIntent(context: Context, minutes: Int, notificationId: Int): PendingIntent {
+    private fun snoozeIntent(context: Context, minutes: Int, notificationId: Int, tag: String?): PendingIntent {
         val intent = Intent(context, SnoozeReceiver::class.java)
             .setAction("${context.packageName}.SNOOZE_$minutes")
             .putExtra(SnoozeReceiver.EXTRA_MINUTES, minutes)
             .putExtra(SnoozeReceiver.EXTRA_NOTIF_ID, notificationId)
+            .putExtra(SnoozeReceiver.EXTRA_NOTIF_TAG, tag)
         return PendingIntent.getBroadcast(
             context,
             notificationId * 100 + minutes,

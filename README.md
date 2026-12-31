@@ -15,11 +15,12 @@ server or log in to LINE WORKS — it only reacts to on-device notifications.
 
 For each notification from a watched app:
 
-- **Direct message** — detected via Android's MessagingStyle group flag
-  (`EXTRA_IS_GROUP_CONVERSATION`) on Android 9+, with a heuristic fallback on
-  older versions.
-- **@mention** — any of your configured keywords (e.g. your name) appears in the
-  notification text. Optionally require the `@` prefix.
+- **Direct message** — LINE WORKS notifications read `[Message] <chat>` /
+  `<sender> : <message>`. It's a DM when the chat is named after the sender. Apps
+  that set Android's group flag (`EXTRA_IS_GROUP_CONVERSATION`) use that instead.
+- **@mention** — any of your configured keywords (e.g. your name) appears as a
+  whole word in the message itself, not in the sender or chat name. Optionally
+  require the `@` prefix.
 
 Group-summary notifications and the app's own notifications are ignored.
 
@@ -72,7 +73,8 @@ The app can update itself from **GitHub Releases**:
 > **This requires the repository to be PUBLIC.** An Android app can't download
 > release assets from a private repo without embedding credentials. Flip it in
 > **GitHub → repo → Settings → General → Danger Zone → Change visibility →
-> Public**. There are no secrets in this repository. The updater points at
+> Public**. Note that `app/debug.keystore`, the key that signs the APKs, is public
+> too, so only install updates from this repository. The updater points at
 > `dom1911k/lineworksPING`'s latest release and compares its `versionCode`
 > against the installed build.
 
