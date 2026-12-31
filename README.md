@@ -75,8 +75,8 @@ The app can update itself from **GitHub Releases**:
 > release assets from a private repo without embedding credentials. Flip it in
 > **GitHub → repo → Settings → General → Danger Zone → Change visibility →
 > Public**. APKs are signed with the private key in the `SIGNING_KEY` repository
-> secret (see `.github/sign-apk.sh`). While that isn't set, the public
-> `app/debug.keystore` is used, so only install updates from this repository. The
+> secret (see `.github/sign-apk.sh`), and phones refuse updates signed with any
+> other key. If the secret is lost, a new key means uninstalling the app once. The
 > updater points at
 > `dom1911k/lineworksPING`'s latest release and compares its `versionCode`
 > against the installed build.

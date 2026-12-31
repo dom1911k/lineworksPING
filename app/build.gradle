@@ -26,21 +26,7 @@ android {
         buildConfig true
     }
 
-    // A fixed key, so that builds install over each other. It is public, so CI signs releases
-    // with a private one on top (.github/sign-apk.sh).
-    signingConfigs {
-        debug {
-            storeFile file('debug.keystore')
-            storePassword 'android'
-            keyAlias 'androiddebugkey'
-            keyPassword 'android'
-        }
-    }
-
     buildTypes {
-        debug {
-            signingConfig signingConfigs.debug
-        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
